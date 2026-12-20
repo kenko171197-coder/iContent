@@ -1580,9 +1580,10 @@ h1, h2, h3, h4 { letter-spacing: -.012em; }
 .lic-steps .btn { margin: 6px 0 4px; }
 .lic-steps .small { margin-top: 2px; }
 .lic-keybox { display: flex; flex-direction: column; gap: 8px; }
-.lic-key { width: 100%; resize: vertical; min-height: 64px; font-family: var(--mono); font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
+.lic-key { width: 100%; font-family: var(--mono); font-size: 18px; letter-spacing: .06em; text-transform: uppercase; text-align: center; padding: 12px 14px; }
 .lic-keyrow { display: flex; gap: 8px; justify-content: flex-end; }
 .lic-panel { display: flex; flex-direction: column; gap: 10px; }
+.lic-panel .lic-key { font-size: 14px; letter-spacing: .03em; padding: 10px; }
 .lic-info { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 .lic-info .lic-machine { width: 100%; padding: 8px 10px; }
 .lic-info .lic-fp { font-size: 13px; }

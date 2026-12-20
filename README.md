@@ -11,7 +11,7 @@ link ─► download ─► audio ─► separate ─► hardsub ─► asr ─�
 
 Mỗi bước lưu kết quả vào `workspace/<job>/`, nên chạy lại sẽ bỏ qua bước đã xong và chỉ làm lại phần thay đổi.
 
-**Studio566 miễn phí.** Chỉ dùng với video bạn có quyền sử dụng hoặc đã được phép đăng lại.
+**Studio566 cần key bản quyền** (mua của người bán, xem mục [Bản quyền](#bản-quyền)). Chỉ dùng với video bạn có quyền sử dụng hoặc đã được phép đăng lại.
 
 ## Điểm nổi bật
 
@@ -184,13 +184,19 @@ chính người dùng lấy, nhận kết quả xong là xóa (việc bỏ dở 
 
 ## Bản quyền
 
-Studio566 **không cần kích hoạt**: không cần key, mở là dùng. Giấy phép mã nguồn: xem `LICENSE`.
+Bản cài Studio566 cần **key bản quyền** dạng `S566-XXXX-XXXX-XXXX-XXXX`. Lần mở đầu hiện màn Kích hoạt: dán key, bấm **Kích hoạt** (cần mạng lúc kích hoạt; sau đó chạy được cả khi mất mạng). Mỗi key dùng cho số máy người bán đặt; cài lại, cập nhật bản mới trên cùng máy không phải nhập lại key. Xem key và hạn dùng ở **Cài đặt > Bản quyền**. Chạy từ mã nguồn thì không khóa.
+
+**Cho người bán:** Studio566 dùng chung máy chủ kích hoạt với Lớp Học Đố Vui (repo `lop-hoc-do-vui1`, thư mục `server/`). Tạo key ở trang `/admin` của máy chủ, ô **Phần mềm** chọn **Studio566**: key Studio566 có tiền tố `S566-`, key Lớp Học Đố Vui có `LHDV-`, key của app này không kích hoạt được app kia. Ở trang quản lý còn khóa key, gỡ máy (đổi máy), gia hạn; app của khách nhận thay đổi trong vòng 30 phút khi có mạng. Key có thời hạn tính từ lần kích hoạt đầu; hết hạn thì app tự khóa kể cả khi mất mạng, lùi đồng hồ máy cũng không qua được.
+
+Để bản cài dựng trên GitHub có khóa, đặt trong **Settings > Secrets and variables > Actions** của repo này: secret `LICENSE_SEED` (đúng chuỗi đã đặt cho máy chủ kích hoạt), `LICENSE_SERVER_URL` (địa chỉ máy chủ, ví dụ `https://lop-hoc-do-vui-license.xxxx.workers.dev`), và tùy chọn variable `LICENSE_CONTACT` (đổi cách liên hệ người bán hiện trên màn Kích hoạt; mặc định `SĐT 0357486568`). Thiếu một trong hai thứ đầu thì bản cài không khóa và GitHub báo cảnh báo.
+
+Giấy phép mã nguồn: xem `LICENSE`.
 
 ## Phát hành bản mới (cho người phát triển)
 
 ```
-.\icontent.cmd release            (bản cần icontent\license_pubkey.txt)
-.\icontent.cmd release --free     (bản không khoá)
+.\icontent.cmd release            (bản không khóa)
+.\icontent.cmd release --khoa     (bản khóa: cần biến môi trường LICENSE_SEED và LICENSE_SERVER_URL)
 ```
 
 ra `dist\Studio566-<phiên bản>.zip` (khoảng 95 MB) và file `.sha256`. Gói gồm mã nguồn, giao diện, Trình dựng đã build, bộ cài, `HUONG DAN.txt` cho người dùng, và `constraints.txt` (đúng phiên bản thư viện của máy đóng gói). Không bao giờ có `keys.json`, `config.yaml`, thư mục làm việc, output, giọng đã thu. Trước khi nén, lệnh dò lại toàn bộ: file nào chứa đúng một key đang có trên máy, hay mã của Studio566 có chuỗi giống API key, là dừng. File `.cmd`, `.ps1` luôn được ghi xuống dòng kiểu Windows. Nhớ tăng `__version__` trong `icontent/__init__.py` và thêm dòng vào `CHANGES` trong `icontent/about.py` (người dùng thấy ở **Có gì mới**).
@@ -632,7 +638,7 @@ icontent/
   library.py    thư viện: dung lượng từng món, file đã xuất của từng món, dọn file tạm tạo lại được
   onboard.py    bắt đầu lần đầu: kết nối Gemini một ô dán key, tải trước mô hình AI qua hàng đợi
   release.py    đóng gói bản phát hành: zip sạch dữ liệu riêng, dò key, khóa phiên bản thư viện, nhúng khoá công khai bản quyền
-  license.py    bản quyền: mã máy, kiểm key Ed25519 do iKey_bot cấp, hạn dùng, khoá app khi chưa kích hoạt (_ed25519.py: Ed25519 thuần Python)
+  license.py    bản quyền: mã máy, kích hoạt key S566 qua máy chủ chung với Lớp Học Đố Vui, giấy phép Ed25519, hạn dùng, khóa app khi chưa kích hoạt (_ed25519.py: Ed25519 thuần Python)
   imagegen.py   tạo ảnh (Gemini, OpenAI, Meta Muse, Cloudflare), ảnh mẫu nhân vật, lỗi dễ hiểu
   story.py      video kể chuyện: lưu câu chuyện, chia cảnh, AI viết kịch bản, vẽ ảnh, lời dẫn, chuyển cảnh, mở đầu, kết thúc, dựng có chuyển động máy quay, gói từng cảnh cho trình dựng
   editor.py     trình dựng tự do: phục vụ FreeCut ở editor.localhost, bản không phụ đề, nhận video gửi về
