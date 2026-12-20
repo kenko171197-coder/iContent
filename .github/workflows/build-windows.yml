@@ -4,7 +4,7 @@
 # Khóa bản quyền (máy chủ kích hoạt chung với Lớp Học Đố Vui). Đặt trong Settings > Secrets and variables > Actions:
 #   secret LICENSE_SEED          đúng chuỗi LICENSE_SEED đã đặt cho máy chủ kích hoạt ở repo lop-hoc-do-vui1
 #   LICENSE_SERVER_URL           địa chỉ máy chủ kích hoạt, vd https://lop-hoc-do-vui-license.xxxx.workers.dev (variable hoặc secret)
-#   variable LICENSE_CONTACT     (không bắt buộc) cách liên hệ người bán hiện trên màn Kích hoạt, vd "Zalo 09xx xxx xxx"
+#   variable LICENSE_CONTACT     (không bắt buộc) đổi cách liên hệ người bán trên màn Kích hoạt (mặc định "SĐT 0357486568")
 # Thiếu LICENSE_SEED hoặc LICENSE_SERVER_URL thì bản cài KHÔNG khóa (có cảnh báo).
 name: Dựng bản Windows (.exe)
 

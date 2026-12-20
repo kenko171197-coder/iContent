@@ -42,6 +42,7 @@ PROTO = 2                            # báo máy chủ app hiểu key có thời
 CLOCK_SLACK = 15 * 60                # cho phép đồng hồ lệch lùi tối đa 15 phút
 CHECK_EVERY = 30 * 60                # hỏi máy chủ 30 phút một lần khi app đang mở
 SEED_SALT = "lhdv-license-v1:"       # giống máy chủ: khóa ký = sha256(SEED_SALT + LICENSE_SEED)
+DEFAULT_CONTACT = "SĐT 0357486568"      # liên hệ người bán khi không đặt LICENSE_CONTACT lúc dựng
 SPKI_PREFIX = bytes.fromhex("302a300506032b6570032100")
 
 MESSAGES = {
@@ -97,8 +98,8 @@ def server_url() -> str:
 
 
 def contact() -> str:
-    """Cách liên hệ người bán (Zalo, Facebook...) hiện trên màn Kích hoạt. Có thể trống."""
-    return _info("CONTACT", "ICONTENT_LICENSE_CONTACT")
+    """Cách liên hệ người bán hiện trên màn Kích hoạt."""
+    return _info("CONTACT", "ICONTENT_LICENSE_CONTACT") or DEFAULT_CONTACT
 
 
 def enforced() -> bool:
