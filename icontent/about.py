@@ -3,6 +3,9 @@ from __future__ import annotations
 
 # hiện một lần sau khi cập nhật (Trang chủ, js/onboard.js): mới nhất trước, viết cho người dùng, không phải cho lập trình viên
 CHANGES = [
+    {"version": "1.2.1", "date": "12/2026", "items": [
+        "Bản cài từ bản này bắt đầu khóa bản quyền: lần mở đầu cần nhập key S566 do người bán gửi (SĐT 0357486568).",
+    ]},
     {"version": "1.2.0", "date": "12/2026", "items": [
         "Khóa bản quyền: lần mở đầu nhập key dạng S566-XXXX-XXXX-XXXX-XXXX do người bán gửi rồi bấm Kích hoạt (cần mạng lúc kích hoạt, sau đó chạy được cả khi mất mạng).",
         "Mỗi key dùng cho một máy. Cài lại hay cập nhật bản mới trên cùng máy không phải nhập lại key. Xem key và hạn dùng ở Cài đặt > Bản quyền.",
