@@ -17,7 +17,6 @@ Không kèm ffmpeg: bản dựng sẵn là GPL, phát tán lại thì phải kè
 """
 from __future__ import annotations
 
-import base64
 import hashlib
 import os
 import re
@@ -38,7 +37,6 @@ SKIP_NAMES = {"Thumbs.db", ".DS_Store", "desktop.ini", "_build_info.py"}      # 
 # những thứ chỉ có trên máy đóng gói: nằm đâu trong gói cũng không được có
 PRIVATE_NAMES = {"keys.json", "paid.json", "config.yaml", "presets.json", "trends_saved.json", "cookies.txt", "index.json", ".freecut-workspace.json",
                  "license.json", ".install_id"}
-PUBKEY_FILE = "license_pubkey.txt"      # khoá CÔNG KHAI Studio566 của bot cấp key (công khai, được commit)
 # chỉ dò mẫu key trong mã của chính Studio566: thư viện đóng gói sẵn của Trình dựng có chuỗi ngẫu nhiên dài, dò mẫu dễ báo nhầm
 KEY_PATTERNS = [re.compile(p) for p in (rb"AIza[0-9A-Za-z_\-]{35}", rb"sk-ant-[A-Za-z0-9_\-]{20,}", rb"sk-[A-Za-z0-9]{40,}", rb"hf_[A-Za-z0-9]{30,}")]
 OWN_TEXT = {".py", ".js", ".css", ".html", ".json", ".yaml", ".yml", ".txt", ".md", ".ps1", ".cmd", ".tsv"}
@@ -51,7 +49,7 @@ INSTALLER = "installer/Studio566.iss"
 STORED = (".wasm", ".onnx", ".png", ".jpg", ".webp", ".woff2", ".mp3", ".gz", ".br", ".whl")      # đã nén sẵn: nén thêm chỉ tốn thời gian
 
 
-def guide_text(version: str, bot: str = "") -> str:
+def guide_text(version: str, locked: bool = False, contact: str = "") -> str:
     from .about import cli_line
     lines = [
         f"Studio566 {version}: phần mềm miễn phí làm video tiếng Việt",
@@ -67,14 +65,13 @@ def guide_text(version: str, bot: str = "") -> str:
         "Cài xong có biểu tượng Studio566 trên màn hình nền. Lần mở đầu có hướng dẫn từng bước.",
         "",
     ]
-    if bot:
+    if locked:
         lines += [
-            "KÍCH HOẠT (miễn phí)",
-            "Lần mở đầu, Studio566 hiện màn Kích hoạt có MÃ MÁY (32 ký tự).",
-            f"1. Bấm \"Nhận key qua Telegram\": mở bot @{bot} kèm sẵn mã máy (hoặc tự gửi mã máy cho bot, chọn Studio566).",
-            "2. Trong bot bấm \"Yêu cầu kích hoạt\". Được duyệt, bot gửi key.",
-            "3. Chép nguyên key, dán vào ô trên màn Kích hoạt, bấm Kích hoạt.",
-            "Mỗi key dùng cho một máy. Cài lại, cập nhật bản mới trên cùng máy không phải xin key lại. Gia hạn: Cài đặt > Bản quyền.",
+            "KÍCH HOẠT BẢN QUYỀN",
+            "Lần mở đầu, Studio566 hiện màn Kích hoạt. Dán key người bán gửi (dạng S566-XXXX-XXXX-XXXX-XXXX) rồi bấm Kích hoạt.",
+            "Cần có mạng lúc kích hoạt; sau đó chạy được cả khi mất mạng.",
+            "Mỗi key dùng cho một máy. Cài lại, cập nhật bản mới trên cùng máy không phải nhập lại key. Đổi máy, gia hạn: liên hệ người bán"
+            + (f" ({contact})." if contact else "."),
             "",
         ]
     lines += [
@@ -199,26 +196,21 @@ def check(files: list[tuple[Path, str]]) -> list[str]:
     return problems
 
 
-def resolve_pubkey(pubkey: str | None, root: Path = ROOT) -> str:
-    """Khoá công khai Ed25519 (base64url, 32 byte) để nhúng vào bản phát hành. "" nếu chưa có."""
-    raw = (pubkey or "").strip()
-    f = root / PACKAGE / PUBKEY_FILE
-    if not raw and f.is_file():
-        raw = next((ln.strip() for ln in f.read_text(encoding="utf-8").splitlines() if ln.strip() and not ln.startswith("#")), "")
-    if not raw:
-        return ""
-    try:
-        ok = len(base64.urlsafe_b64decode(raw + "=" * (-len(raw) % 4))) == 32 and re.fullmatch(r"[A-Za-z0-9_-]{43}", raw)
-    except ValueError:
-        ok = False
-    if not ok:
-        raise RuntimeError("Khoá công khai không đúng dạng: phải là dòng 43 ký tự bot in ra sau lệnh python -m ikey.keygen icontent --enable")
-    return raw
-
-
-def build_info(pubkey: str, bot: str, version: str) -> str:
-    return ('"""Sinh tự động bởi `icontent release`. Không sửa tay: bản phát hành này khoá bản quyền, key do bot Telegram cấp."""\n'
-            f"PUBLIC_KEY = {pubkey!r}\nENFORCE = {bool(pubkey)}\nTELEGRAM = {bot!r}\nVERSION = {version!r}\n")
+def license_settings() -> tuple[str, str, str]:
+    """(khóa công khai, máy chủ kích hoạt, liên hệ người bán) cho bản khóa bản quyền, lấy từ biến môi trường giống GitHub Actions:
+    LICENSE_SEED (hoặc LICENSE_PUBLIC_KEY), LICENSE_SERVER_URL, LICENSE_CONTACT."""
+    from .license import _decode_pubkey, public_key_from_seed
+    seed = os.environ.get("LICENSE_SEED", "").strip()
+    pub = public_key_from_seed(seed) if seed else os.environ.get("LICENSE_PUBLIC_KEY", "").strip()
+    server = os.environ.get("LICENSE_SERVER_URL", "").strip().rstrip("/")
+    if not pub or not server:
+        raise RuntimeError("Bản khóa bản quyền cần biến môi trường LICENSE_SEED (giống máy chủ kích hoạt) và LICENSE_SERVER_URL. "
+                           "Muốn bản không khóa: bỏ --khoa")
+    if not _decode_pubkey(pub):
+        raise RuntimeError("LICENSE_PUBLIC_KEY không đúng dạng")
+    if not server.startswith("https://"):
+        raise RuntimeError("LICENSE_SERVER_URL phải bắt đầu bằng https://")
+    return pub, server, os.environ.get("LICENSE_CONTACT", "").strip()
 
 
 def stage(files: list[tuple[Path, str]], extra: dict[str, str], dest: Path) -> None:
@@ -258,19 +250,13 @@ def _installer(iscc: str, iss: Path, src: Path, out_dir: Path, name: str) -> Pat
     return exe
 
 
-def build(out_dir: Path | None = None, root: Path = ROOT, python: str | None = None, pubkey: str | None = None,
-          free: bool = True, bot: str = "", runtime: str | Path | None = None, exe: bool = False, iscc: str | None = None) -> dict:
-    """free=True (mặc định trong bản fork): bản phát hành KHÔNG khoá bản quyền. free=False: bản khoá, cần khoá công khai Studio566 của bot (tham số hoặc icontent/license_pubkey.txt).
+def build(out_dir: Path | None = None, root: Path = ROOT, python: str | None = None,
+          free: bool = True, runtime: str | Path | None = None, exe: bool = False, iscc: str | None = None) -> dict:
+    """free=True: bản phát hành KHÔNG khóa bản quyền. free=False: bản khóa, kích hoạt qua máy chủ chung với Lớp Học Đố Vui (xem license_settings).
     runtime: thư mục Python kèm vào gói (lệnh release truyền sys.base_prefix). exe: tạo thêm bộ cài .exe bằng Inno Setup."""
-    from .license import DEFAULT_BOT
+    from .license import build_info_text
     out_dir = Path(out_dir or root / "dist")
-    pub = "" if free else resolve_pubkey(pubkey, root)
-    if not free and not pub:
-        raise RuntimeError("Chưa có khoá công khai Studio566 của bot cấp key. "
-                           f"chép dòng khoá công khai vào icontent/{PUBKEY_FILE} (hoặc --pubkey), rồi đóng gói lại. Muốn bản không khoá: --free")
-    bot = (bot or DEFAULT_BOT).lstrip("@")
-    if not free and not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{3,31}", bot):
-        raise RuntimeError(f"Tên bot Telegram không hợp lệ: {bot}")
+    pub, server, contact = ("", "", "") if free else license_settings()
     files = collect(root)
     if runtime:
         # Python kèm theo phải đúng phiên bản của môi trường làm ra constraints.txt, nếu không thư viện ghim sẵn có thể không có bản cho nó
@@ -297,9 +283,8 @@ def build(out_dir: Path | None = None, root: Path = ROOT, python: str | None = N
     if not runtime:
         warnings.append("Không kèm Python: máy người dùng phải có sẵn Python 3.11 đến 3.13, hoặc có winget để tự cài")
     out_dir.mkdir(parents=True, exist_ok=True)
-    extra = {"constraints.txt": frozen_requirements(python), "HUONG DAN.txt": guide_text(__version__, bot if pub else "")}
-    if pub:
-        extra[f"{PACKAGE}/_build_info.py"] = build_info(pub, bot, __version__)
+    extra = {"constraints.txt": frozen_requirements(python), "HUONG DAN.txt": guide_text(__version__, bool(pub), contact)}
+    extra[f"{PACKAGE}/_build_info.py"] = build_info_text(pub, server, __version__, contact)
     work = out_dir / f".dan-goi-{__version__}"
     src = work / "iContent"
     shutil.rmtree(work, ignore_errors=True)
@@ -308,7 +293,7 @@ def build(out_dir: Path | None = None, root: Path = ROOT, python: str | None = N
         zpath = out_dir / f"Studio566-{__version__}.zip"
         _zip(src, zpath)
         result = {"path": str(zpath), "size": zpath.stat().st_size, "files": len(files) + len(extra), "sha256": _sha256(zpath),
-                  "warnings": warnings, "free": not pub, "bot": bot, "python": bool(runtime)}
+                  "warnings": warnings, "free": not pub, "server": server, "python": bool(runtime)}
         if exe:
             setup = _installer(iscc, iss, src, out_dir, f"Studio566-Setup-{__version__}")
             result.update(exe=str(setup), exe_size=setup.stat().st_size, exe_sha256=_sha256(setup))

@@ -1,5 +1,11 @@
 # Kiểm thử, dựng file cài Windows (.exe) cho Studio566 trên máy Windows của GitHub, cài thử đầy đủ, rồi đưa lên mục Release.
 # Chạy mỗi khi có code mới đẩy lên nhánh main (và khi mở pull request để thử), hoặc bấm tay: tab Actions → Run workflow.
+#
+# Khóa bản quyền (máy chủ kích hoạt chung với Lớp Học Đố Vui). Đặt trong Settings > Secrets and variables > Actions:
+#   secret LICENSE_SEED          đúng chuỗi LICENSE_SEED đã đặt cho máy chủ kích hoạt ở repo lop-hoc-do-vui1
+#   LICENSE_SERVER_URL           địa chỉ máy chủ kích hoạt, vd https://lop-hoc-do-vui-license.xxxx.workers.dev (variable hoặc secret)
+#   variable LICENSE_CONTACT     (không bắt buộc) cách liên hệ người bán hiện trên màn Kích hoạt, vd "Zalo 09xx xxx xxx"
+# Thiếu LICENSE_SEED hoặc LICENSE_SERVER_URL thì bản cài KHÔNG khóa (có cảnh báo).
 name: Dựng bản Windows (.exe)
 
 on:
@@ -93,6 +99,26 @@ jobs:
           # địa chỉ cổng MCP trung tâm cho bản cài này (icontent/mcpcloud.py đọc)
           [IO.File]::WriteAllText("$PWD\icontent\_mcp_server.txt", "${{ needs.deploy-mcp.outputs.url }}")
 
+      - name: Ghi cấu hình khóa bản quyền
+        id: lic
+        shell: pwsh
+        env:
+          LICENSE_SEED: ${{ secrets.LICENSE_SEED }}
+          LICENSE_SERVER_URL: ${{ vars.LICENSE_SERVER_URL || secrets.LICENSE_SERVER_URL }}
+          LICENSE_CONTACT: ${{ vars.LICENSE_CONTACT }}
+        run: |
+          $env:PYTHONUTF8 = "1"
+          & runtime\python\python.exe -m icontent.license build-info
+          if ($LASTEXITCODE) { throw "Không ghi được cấu hình khóa bản quyền" }
+          $locked = [bool]($env:LICENSE_SEED -and $env:LICENSE_SERVER_URL)
+          "locked=$($locked.ToString().ToLower())" >> $env:GITHUB_OUTPUT
+          if (-not $locked) {
+            Write-Host "::warning::Chưa có secret LICENSE_SEED hoặc LICENSE_SERVER_URL: bản cài này KHÔNG khóa bản quyền"
+            "### Bản cài KHÔNG khóa bản quyền`nThiếu LICENSE_SEED hoặc LICENSE_SERVER_URL (xem đầu file workflow)." >> $env:GITHUB_STEP_SUMMARY
+          } else {
+            "### Bản cài khóa bản quyền`nMáy chủ kích hoạt: $env:LICENSE_SERVER_URL" >> $env:GITHUB_STEP_SUMMARY
+          }
+
       - name: Kiểm tra code Python (Python đi kèm trong runtime)
         shell: pwsh
         run: |
@@ -156,14 +182,21 @@ jobs:
           $py = Join-Path $dir ".venv\Scripts\python.exe"
           $env:PYTHONUTF8 = "1"; $env:PYTHONIOENCODING = "utf-8"; $env:STUDIO566_NO_AUTOUPDATE = "1"
           Push-Location $dir
-          & $py -c "import sys; sys.path.insert(0, '.'); from icontent import license as l; sys.exit(1 if l.locked() else 0)"
-          if ($LASTEXITCODE) { throw "App vẫn còn khóa bản quyền" }
+          $wantLocked = "${{ steps.lic.outputs.locked }}" -eq "true"
+          $env:ICONTENT_LICENSE_DIR = "$env:RUNNER_TEMP\license-thu"      # máy dựng chưa kích hoạt
+          & $py -c "import sys; sys.path.insert(0, '.'); from icontent import license as l; sys.exit(0 if l.locked() else 3)"
+          $isLocked = $LASTEXITCODE -eq 0
+          if ($wantLocked -and -not $isLocked) { throw "Bản cài chưa khóa bản quyền dù đã có LICENSE_SEED" }
+          if (-not $wantLocked -and $isLocked) { throw "Bản cài bị khóa bản quyền dù chưa có cấu hình" }
+          Write-Host "Khóa bản quyền: $isLocked"
           $srv = Start-Process -FilePath $py -ArgumentList "-m","uvicorn","icontent.web.server:create_app","--factory","--host","127.0.0.1","--port","8799" -WorkingDirectory $dir -PassThru -WindowStyle Hidden -RedirectStandardOutput "$env:RUNNER_TEMP\srv.out" -RedirectStandardError "$env:RUNNER_TEMP\srv.err"
           $ok = $false
           for ($i = 0; $i -lt 60; $i++) {
             Start-Sleep 2
             try {
               $about = Invoke-RestMethod "http://127.0.0.1:8799/api/about" -TimeoutSec 5
+              $licState = Invoke-RestMethod "http://127.0.0.1:8799/api/license" -TimeoutSec 5
+              try { $statusCode = (Invoke-WebRequest "http://127.0.0.1:8799/api/status" -UseBasicParsing -TimeoutSec 10).StatusCode } catch { $statusCode = [int]$_.Exception.Response.StatusCode }
               $page = Invoke-WebRequest "http://127.0.0.1:8799/" -UseBasicParsing -TimeoutSec 5
               $ok = $true; break
             } catch {}
@@ -180,6 +213,11 @@ jobs:
           Pop-Location
           if (-not $ok) { Get-Content "$env:RUNNER_TEMP\srv.err" -Tail 40; throw "Máy chủ không lên" }
           if ($about.PSObject.Properties.Name -contains "donate") { throw "API vẫn trả thông tin chuyển khoản" }
+          if ($wantLocked) {
+            # chưa kích hoạt: chức năng bị chặn ở máy chủ, chỉ còn màn Kích hoạt
+            if ($licState.locked -ne $true -or $licState.enforced -ne $true) { throw "API /api/license chưa báo khóa" }
+            if ($statusCode -ne 403) { throw "Chưa kích hoạt mà vẫn gọi được /api/status (mã $statusCode)" }
+          }
           if ($page.Content -notmatch "Studio566") { throw "Trang chính chưa đổi tên Studio566" }
           if ($page.Content -match "coffee-btn") { throw "Còn nút cà phê" }
           Write-Host ">>> Máy chủ chạy được, trang chính đúng tên Studio566, không còn thông tin tác giả"

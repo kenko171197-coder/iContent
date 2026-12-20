@@ -278,6 +278,7 @@ def create_app(config_path: str | None = None) -> FastAPI:
     app.state.studio = st
     from .. import autoupdate
     autoupdate.maybe_update_ytdlp()
+    license_mod.start_watch()      # bản khóa bản quyền: hỏi máy chủ kích hoạt lúc mở rồi 30 phút một lần (mất mạng vẫn chạy)
 
     @app.get("/api/update")
     def get_update():
@@ -299,7 +300,7 @@ def create_app(config_path: str | None = None) -> FastAPI:
                 return JSONResponse({"detail": "Trình dựng không dùng API này"}, status_code=403)
         if request.url.path.startswith("/api/") and request.url.path != "/api/ui/bye":
             # còn trang đang mở, xem appwin.stop_when_idle. Phải tính trước khi chặn bản quyền: màn Kích hoạt cũng là trang đang mở
-            # (khách sang Telegram xin key vài phút, máy chủ từng tưởng không còn ai và tự tắt, dán key thì báo mất kết nối)
+            # (khách đi hỏi người bán xin key vài phút, máy chủ từng tưởng không còn ai và tự tắt, dán key thì báo mất kết nối)
             app.state.last_seen = time.time()
         if request.url.path.startswith("/api/") and request.url.path not in LICENSE_OPEN and license_mod.locked():
             # khoá ở máy chủ, không chỉ ở giao diện: chưa kích hoạt thì không gọi được chức năng nào, kể cả từ trình dựng
@@ -516,7 +517,7 @@ def create_app(config_path: str | None = None) -> FastAPI:
         mcpcloud.disconnect()
         return {"ok": True}
 
-    # ------------------------------------------------------------------ bản quyền (đã tắt, API giữ cho giao diện cũ)
+    # ------------------------------------------------------------------ bản quyền (key S566-..., máy chủ chung với Lớp Học Đố Vui)
     @app.get("/api/license")
     def license_get():
         return license_mod.public_state()
@@ -526,8 +527,8 @@ def create_app(config_path: str | None = None) -> FastAPI:
         text = str(body.get("key") or "")
         if not text.strip():
             raise HTTPException(400, "Chưa dán key")
-        if len(text) > 5000:
-            raise HTTPException(400, "Đoạn dán quá dài: chỉ chép dòng key bot gửi")
+        if len(text) > 200:
+            raise HTTPException(400, "Đoạn dán quá dài: chỉ dán key dạng S566-XXXX-XXXX-XXXX-XXXX")
         ok, msg = license_mod.install_token(text)
         if not ok:
             raise HTTPException(400, msg)

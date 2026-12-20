@@ -56,7 +56,7 @@ export async function check() {
   }
 }
 
-/** Bật ở đầu boot() (cả màn Kích hoạt: khách sang Telegram xin key vài phút, máy chủ phải biết cửa sổ còn mở).
+/** Bật ở đầu boot() (cả màn Kích hoạt: khách đi hỏi người bán xin key vài phút, máy chủ phải biết cửa sổ còn mở).
  *  reconnected(): gọi khi nối lại được mà máy chủ không chạy lại (ví dụ vẽ lại trang đang báo lỗi). */
 export function startConn(reconnected) {
   onBack = reconnected;

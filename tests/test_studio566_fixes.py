@@ -17,8 +17,11 @@ from icontent.util import write_wav  # noqa: E402
 ACFG = SimpleNamespace(max_chars=22, max_duration=6.0, pause_split=0.6, language="zh")
 
 
-def test_khong_khoa_ban_quyen(monkeypatch):
+def test_ban_ma_nguon_khong_khoa_ban_quyen(monkeypatch):
+    # chỉ bật cờ mà thiếu khóa công khai / máy chủ kích hoạt thì không khóa (bản chạy từ mã nguồn)
     monkeypatch.setenv("ICONTENT_LICENSE_ENFORCE", "1")
+    monkeypatch.delenv("ICONTENT_LICENSE_PUBKEY", raising=False)
+    monkeypatch.delenv("ICONTENT_LICENSE_SERVER", raising=False)
     license.reset_cache()
     assert license.enforced() is False
     assert license.locked() is False

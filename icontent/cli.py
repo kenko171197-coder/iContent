@@ -165,7 +165,7 @@ def _need_license() -> bool:
     if not lic.locked():
         return False
     st = lic.public_state()
-    log("bản quyền", f"{st['message']}\n  Mã máy: {st['machine']}\n  Nhận key: {st['telegram']}\n  Rồi chạy: icontent.cmd license <key>")
+    log("bản quyền", f"{st['message']}\n  Mua key của người bán{(': ' + st['contact']) if st.get('contact') else ''}\n  Rồi chạy: icontent.cmd license <key>")
     return True
 
 
@@ -180,9 +180,10 @@ def cmd_license(a) -> int:
     if not st.get("enforced"):
         log("bản quyền", st["message"])
         return 0
-    exp = f"hết hạn {st['expires'][:10]}, còn {st['days_left']} ngày" if st.get("expires") and st["licensed"] else ("trọn đời" if st.get("lifetime") else "")
-    log("bản quyền", f"{'Đã kích hoạt' if st['licensed'] else st['message']}{' (' + st['customer'] + ', ' + exp + ')' if st['licensed'] else ''}"
-                     f"\n  Mã máy: {st['machine']}\n  Bot cấp key: {st['telegram']}")
+    from datetime import datetime
+    exp = (f"hết hạn {datetime.fromisoformat(st['expires'].replace('Z', '+00:00')).astimezone():%H:%M %d/%m/%Y}, còn {st['days_left']} ngày"
+           if st.get("expires") and st["licensed"] else ("vĩnh viễn" if st.get("lifetime") else ""))
+    log("bản quyền", f"{'Đã kích hoạt key ' + st['key'] + ' (' + exp + ')' if st['licensed'] else st['message']}\n  Mã máy: {st['machine']}")
     return 0 if st["licensed"] else 2
 
 
@@ -250,13 +251,13 @@ def cmd_release(a) -> int:
     if not a.no_exe:
         log("release", "Đang đóng gói zip và file cài .exe (vài phút) ...")
     # Python kèm theo = Python gốc của chính môi trường đang chạy lệnh này (môi trường đã chạy bộ test, làm ra constraints.txt)
-    r = build(a.out, pubkey=a.pubkey, free=a.free, bot=a.bot, runtime=None if a.no_python else sys.base_prefix, exe=not a.no_exe)
+    r = build(a.out, free=not a.khoa, runtime=None if a.no_python else sys.base_prefix, exe=not a.no_exe)
     for w in r["warnings"]:
         log("release", "Lưu ý: " + w)
     lines = [f"{r['path']} ({r['size'] / 1e6:.0f} MB, {r['files']} file)  SHA-256: {r['sha256']}"]
     if r.get("exe"):
         lines.append(f"{r['exe']} ({r['exe_size'] / 1e6:.0f} MB)  SHA-256: {r['exe_sha256']}")
-    lines.append("Bản KHÔNG khoá bản quyền" if r["free"] else f"Khoá bản quyền: key từ @{r['bot']}")
+    lines.append("Bản KHÔNG khóa bản quyền" if r["free"] else f"Khóa bản quyền, máy chủ kích hoạt: {r['server']}")
     log("release", "\n  ".join(lines))
     return 0
 
@@ -339,13 +340,11 @@ def main(argv: list[str] | None = None) -> int:
     rl.add_argument("--no-exe", action="store_true", help="chỉ làm file zip, không làm file cài .exe (không cần Inno Setup)")
     rl.add_argument("--no-python", action="store_true", help="không kèm Python vào gói (máy người dùng tự có hoặc tự cài qua winget)")
     rl.add_argument("--out", help="thư mục ghi file zip (mặc định: dist)")
-    rl.add_argument("--pubkey", help="khoá công khai Studio566 của bot cấp key (mặc định: icontent/license_pubkey.txt)")
-    rl.add_argument("--bot", default="", help="tên bot Telegram cấp key (chỉ dùng khi tự bật lại khoá bản quyền)")
-    rl.add_argument("--free", action="store_true", default=True, help="bản không khoá bản quyền (mặc định trong bản fork)")
+    rl.add_argument("--khoa", action="store_true", help="bản khóa bản quyền (cần LICENSE_SEED và LICENSE_SERVER_URL trong biến môi trường)")
     rl.set_defaults(fn=cmd_release)
 
     li = sub.add_parser("license", help="xem mã máy, trạng thái bản quyền; kèm key để kích hoạt")
-    li.add_argument("key", nargs="*", help="key bot gửi")
+    li.add_argument("key", nargs="*", help="key bản quyền dạng S566-XXXX-XXXX-XXXX-XXXX")
     li.set_defaults(fn=cmd_license)
 
     a = p.parse_args(argv)
