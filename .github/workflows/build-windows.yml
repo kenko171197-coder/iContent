@@ -2,10 +2,10 @@
 # Chạy mỗi khi có code mới đẩy lên nhánh main (và khi mở pull request để thử), hoặc bấm tay: tab Actions → Run workflow.
 #
 # Khóa bản quyền (máy chủ kích hoạt chung với Lớp Học Đố Vui). Đặt trong Settings > Secrets and variables > Actions:
-#   secret LICENSE_SEED          đúng chuỗi LICENSE_SEED đã đặt cho máy chủ kích hoạt ở repo lop-hoc-do-vui1
-#   LICENSE_SERVER_URL           địa chỉ máy chủ kích hoạt, vd https://lop-hoc-do-vui-license.xxxx.workers.dev (variable hoặc secret)
+#   Mặc định đã ghi sẵn khóa CÔNG KHAI và địa chỉ máy chủ kích hoạt của Lớp Học Đố Vui (lấy từ bản cài Lớp Học Đố Vui thật),
+#   nên không cần đặt gì. Khóa công khai không bí mật; khóa bí mật (LICENSE_SEED) chỉ nằm ở máy chủ.
+#   Đổi máy chủ / đổi LICENSE_SEED: đặt variable LICENSE_PUBLIC_KEY và LICENSE_SERVER_URL (hoặc secret LICENSE_SEED).
 #   variable LICENSE_CONTACT     (không bắt buộc) đổi cách liên hệ người bán trên màn Kích hoạt (mặc định "SĐT 0357486568")
-# Thiếu LICENSE_SEED hoặc LICENSE_SERVER_URL thì bản cài KHÔNG khóa (có cảnh báo).
 name: Dựng bản Windows (.exe)
 
 on:
@@ -104,17 +104,22 @@ jobs:
         shell: pwsh
         env:
           LICENSE_SEED: ${{ secrets.LICENSE_SEED }}
-          LICENSE_SERVER_URL: ${{ vars.LICENSE_SERVER_URL || secrets.LICENSE_SERVER_URL }}
+          LICENSE_PUBLIC_KEY: ${{ vars.LICENSE_PUBLIC_KEY || 'MCowBQYDK2VwAyEAxZiy5IVO7kXQtStwgvhnAIsX5/SEuJCsLyjN5cyI7DA=' }}
+          LICENSE_SERVER_URL: ${{ vars.LICENSE_SERVER_URL || secrets.LICENSE_SERVER_URL || 'https://lop-hoc-do-vui-license.kenko171197.workers.dev' }}
           LICENSE_CONTACT: ${{ vars.LICENSE_CONTACT }}
         run: |
           $env:PYTHONUTF8 = "1"
           & runtime\python\python.exe -m icontent.license build-info
           if ($LASTEXITCODE) { throw "Không ghi được cấu hình khóa bản quyền" }
-          $locked = [bool]($env:LICENSE_SEED -and $env:LICENSE_SERVER_URL)
+          $locked = [bool](($env:LICENSE_SEED -or $env:LICENSE_PUBLIC_KEY) -and $env:LICENSE_SERVER_URL)
+          if ($locked) {
+            $ping = Invoke-RestMethod -Uri "$env:LICENSE_SERVER_URL/api/ping" -TimeoutSec 20
+            if (-not ($ping.apps -contains "s566")) { throw "Máy chủ kích hoạt chưa hỗ trợ Studio566 (merge PR máy chủ bên lop-hoc-do-vui1 trước)" }
+          }
           "locked=$($locked.ToString().ToLower())" >> $env:GITHUB_OUTPUT
           if (-not $locked) {
             Write-Host "::warning::Chưa có secret LICENSE_SEED hoặc LICENSE_SERVER_URL: bản cài này KHÔNG khóa bản quyền"
-            "### Bản cài KHÔNG khóa bản quyền`nThiếu LICENSE_SEED hoặc LICENSE_SERVER_URL (xem đầu file workflow)." >> $env:GITHUB_STEP_SUMMARY
+            "### Bản cài KHÔNG khóa bản quyền`nThiếu khóa công khai hoặc địa chỉ máy chủ (xem đầu file workflow)." >> $env:GITHUB_STEP_SUMMARY
           } else {
             "### Bản cài khóa bản quyền`nMáy chủ kích hoạt: $env:LICENSE_SERVER_URL" >> $env:GITHUB_STEP_SUMMARY
           }
@@ -186,7 +191,7 @@ jobs:
           $env:ICONTENT_LICENSE_DIR = "$env:RUNNER_TEMP\license-thu"      # máy dựng chưa kích hoạt
           & $py -c "import sys; sys.path.insert(0, '.'); from icontent import license as l; sys.exit(0 if l.locked() else 3)"
           $isLocked = $LASTEXITCODE -eq 0
-          if ($wantLocked -and -not $isLocked) { throw "Bản cài chưa khóa bản quyền dù đã có LICENSE_SEED" }
+          if ($wantLocked -and -not $isLocked) { throw "Bản cài chưa khóa bản quyền dù đã có cấu hình khóa" }
           if (-not $wantLocked -and $isLocked) { throw "Bản cài bị khóa bản quyền dù chưa có cấu hình" }
           Write-Host "Khóa bản quyền: $isLocked"
           $srv = Start-Process -FilePath $py -ArgumentList "-m","uvicorn","icontent.web.server:create_app","--factory","--host","127.0.0.1","--port","8799" -WorkingDirectory $dir -PassThru -WindowStyle Hidden -RedirectStandardOutput "$env:RUNNER_TEMP\srv.out" -RedirectStandardError "$env:RUNNER_TEMP\srv.err"

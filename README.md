@@ -188,7 +188,7 @@ Bản cài Studio566 cần **key bản quyền** dạng `S566-XXXX-XXXX-XXXX-XXX
 
 **Cho người bán:** Studio566 dùng chung máy chủ kích hoạt với Lớp Học Đố Vui (repo `lop-hoc-do-vui1`, thư mục `server/`). Tạo key ở trang `/admin` của máy chủ, ô **Phần mềm** chọn **Studio566**: key Studio566 có tiền tố `S566-`, key Lớp Học Đố Vui có `LHDV-`, key của app này không kích hoạt được app kia. Ở trang quản lý còn khóa key, gỡ máy (đổi máy), gia hạn; app của khách nhận thay đổi trong vòng 30 phút khi có mạng. Key có thời hạn tính từ lần kích hoạt đầu; hết hạn thì app tự khóa kể cả khi mất mạng, lùi đồng hồ máy cũng không qua được.
 
-Để bản cài dựng trên GitHub có khóa, đặt trong **Settings > Secrets and variables > Actions** của repo này: secret `LICENSE_SEED` (đúng chuỗi đã đặt cho máy chủ kích hoạt), `LICENSE_SERVER_URL` (địa chỉ máy chủ, ví dụ `https://lop-hoc-do-vui-license.xxxx.workers.dev`), và tùy chọn variable `LICENSE_CONTACT` (đổi cách liên hệ người bán hiện trên màn Kích hoạt; mặc định `SĐT 0357486568`). Thiếu một trong hai thứ đầu thì bản cài không khóa và GitHub báo cảnh báo.
+Bản cài dựng trên GitHub tự khóa: khóa công khai và địa chỉ máy chủ kích hoạt (`https://lop-hoc-do-vui-license.kenko171197.workers.dev`) đã ghi sẵn trong `.github/workflows/build-windows.yml`, không cần đặt secret. Khóa công khai không bí mật; khóa bí mật chỉ nằm ở máy chủ. Đổi máy chủ hay đổi `LICENSE_SEED` của máy chủ thì đặt variable `LICENSE_PUBLIC_KEY` và `LICENSE_SERVER_URL` của repo này. Đổi cách liên hệ người bán trên màn Kích hoạt: variable `LICENSE_CONTACT` (mặc định `SĐT 0357486568`).
 
 Giấy phép mã nguồn: xem `LICENSE`.
 
