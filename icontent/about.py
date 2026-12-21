@@ -3,6 +3,9 @@ from __future__ import annotations
 
 # hiện một lần sau khi cập nhật (Trang chủ, js/onboard.js): mới nhất trước, viết cho người dùng, không phải cho lập trình viên
 CHANGES = [
+    {"version": "1.2.2", "date": "12/2026", "items": [
+        "Sửa lỗi bộ cài báo \"The drive or UNC share you selected does not exist\" khi lần cài trước nằm ở ổ đĩa nay không còn: bộ cài tự cài về chỗ mặc định.",
+    ]},
     {"version": "1.2.1", "date": "12/2026", "items": [
         "Bản cài từ bản này bắt đầu khóa bản quyền: lần mở đầu cần nhập key S566 do người bán gửi (SĐT 0357486568).",
     ]},

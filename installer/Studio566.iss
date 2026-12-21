@@ -96,6 +96,21 @@ begin
   Result := SetupOk;
 end;
 
+// Lần cài trước nằm ở ổ đĩa nay không còn (ổ USB, ổ mạng, ổ đã gỡ...) thì Windows báo
+// "The drive or UNC share you selected does not exist" lúc chép file. Khi đó cài về chỗ mặc định.
+procedure InitializeWizard();
+var
+  D, Drive: String;
+begin
+  D := WizardForm.DirEdit.Text;
+  Drive := ExtractFileDrive(D);
+  if (D <> '') and ((Drive = '') or not DirExists(AddBackslash(Drive))) then
+  begin
+    Log('Thư mục cài lần trước không còn: ' + D + ' -> cài về chỗ mặc định');
+    WizardForm.DirEdit.Text := ExpandConstant('{localappdata}\Studio566');
+  end;
+end;
+
 function StepName(N: Integer): String;
 begin
   case N of
