@@ -3,4 +3,4 @@ PUBLIC_KEY = ''
 LICENSE_SERVER = ''
 CONTACT = ''
 ENFORCE = False
-VERSION = '1.2.1'
+VERSION = '1.2.2'
